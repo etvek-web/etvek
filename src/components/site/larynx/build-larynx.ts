@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { buildSpineGeometries } from "./build-body";
 
 /**
  * Laringe 3D construida por código, con el look de lámina de rayos X:
@@ -288,7 +287,7 @@ function buildProceduralLarynx() {
       }),
     ),
   );
-  glow.scale.set(4.2, 4.2, 1);
+  glow.scale.set(5.2, 5.2, 1);
   glow.position.set(0, -0.15, -0.6);
   glow.renderOrder = 0;
   group.add(glow);
@@ -446,6 +445,27 @@ function buildProceduralLarynx() {
   };
 }
 
+export const LARYNX_SCALE = 1.45;
+
+/**
+ * La laringe se dibuja después de la piel y sin prueba de profundidad: así el
+ * rosa queda vivo por encima del velo azul, como en una imagen de rayos X,
+ * en lugar de apagarse detrás del cuello. Sirve también para un .glb propio.
+ */
+export function showThroughSkin(root: THREE.Object3D) {
+  root.traverse((child) => {
+    const object = child as THREE.Mesh;
+    if (!object.material) return;
+    object.renderOrder += 20;
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of materials) {
+      material.depthTest = false;
+      material.depthWrite = false;
+      material.transparent = true;
+    }
+  });
+}
+
 export function buildLarynx(): Built {
   const group = new THREE.Group();
   const disposables: { dispose: () => void }[] = [];
@@ -461,7 +481,7 @@ export function buildLarynx(): Built {
       deep: 0x0d2260,
       rim: 0xa9d4ff,
       alpha: [0.2, 0.8, 2.6],
-      fade: [-7.8, -4.4],
+      fade: [-7.0, -3.6],
       specular: 0.55,
       side: THREE.FrontSide,
     }),
@@ -471,19 +491,15 @@ export function buildLarynx(): Built {
     new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true, side: THREE.FrontSide }),
   );
 
-  const bone = track(
-    xrayMaterial({ color: 0x3a6fd0, deep: 0x10265e, rim: 0x8fc3ff, alpha: [0.03, 0.3, 2.0], fade: [-4.2, -2.4], specular: 0.2 }),
-  );
-  for (const geometry of buildSpineGeometries()) {
-    const vertebra = new THREE.Mesh(track(geometry), bone);
-    vertebra.renderOrder = 1;
-    group.add(vertebra);
-  }
 
   // ── Laringe, en su lugar dentro del cuello.
   const anchor = new THREE.Group();
   group.add(anchor);
+  // Más grande que en la realidad, como en las láminas: es la protagonista.
+  anchor.scale.setScalar(LARYNX_SCALE);
+  anchor.position.y = 0.45;
   const larynx = buildProceduralLarynx();
+  showThroughSkin(larynx.group);
   anchor.add(larynx.group);
 
   return {

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { BODY_MODEL_URL, bodyGeometryFromGltf } from "./build-body";
-import { buildLarynx, PALETTE } from "./build-larynx";
+import { buildLarynx, PALETTE, showThroughSkin } from "./build-larynx";
 
 /**
  * Visor 3D de la laringe.
@@ -131,6 +131,7 @@ export default function LarynxCanvas({ modelUrl }: { modelUrl?: string | null })
               else if (material) (material as THREE.Material).dispose();
             });
           };
+          showThroughSkin(gltf.scene);
           built.anchor.add(gltf.scene);
         } catch (error) {
           // El modelo propio falló: se queda la pieza procedimental, pero el motivo
