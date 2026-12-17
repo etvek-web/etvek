@@ -6,7 +6,7 @@ import * as THREE from "three";
  * La silueta de cabeza, cuello y hombros es un modelo pregenerado
  * (public/models/cuerpo.glb, ver scripts/build-body-model.ts) en las mismas
  * unidades de la escena: origen a la altura del tiroides, ≈ 2,8 cm por unidad.
- * Acá sólo se prepara su geometría y se arman las vértebras, que son baratas.
+ * Acá sólo se prepara su geometría.
  */
 
 export const BODY_MODEL_URL = "/models/cuerpo.glb";
@@ -40,31 +40,4 @@ export function bodyGeometryFromGltf(root: THREE.Object3D) {
   geometry.applyMatrix4(mesh.matrixWorld);
   geometry.getAttribute("normal").needsUpdate = true;
   return geometry;
-}
-
-/** Vértebras cervicales, apenas insinuadas detrás de la tráquea. */
-export function buildSpineGeometries() {
-  const geometries: THREE.BufferGeometry[] = [];
-  // De la base del cráneo hasta la primera dorsal.
-  for (let k = 0; k < 9; k += 1) {
-    const y = 3.3 - k * 0.78;
-    const z = -1.75 - k * 0.02;
-    const body = new THREE.CylinderGeometry(0.5, 0.5, 0.42, 24);
-    body.scale(1.15, 1, 1);
-    body.translate(0, y, z);
-    geometries.push(body);
-    // Apófisis espinosa (hacia atrás) y transversas (a los lados), redondeadas.
-    const spinous = new THREE.CapsuleGeometry(0.12, 0.55, 4, 10);
-    spinous.rotateX(Math.PI / 2 + 0.35);
-    spinous.translate(0, y - 0.12, z - 0.78);
-    geometries.push(spinous);
-    for (const side of [1, -1]) {
-      const transverse = new THREE.CapsuleGeometry(0.1, 0.32, 4, 10);
-      transverse.rotateZ(Math.PI / 2);
-      transverse.rotateY(side * 0.5);
-      transverse.translate(side * 0.68, y, z - 0.28);
-      geometries.push(transverse);
-    }
-  }
-  return geometries;
 }

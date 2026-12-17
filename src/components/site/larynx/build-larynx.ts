@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { buildSpineGeometries } from "./build-body";
 
 /**
  * Laringe 3D construida por código, con el look de lámina de rayos X:
@@ -492,14 +491,6 @@ export function buildLarynx(): Built {
     new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true, side: THREE.FrontSide }),
   );
 
-  const bone = track(
-    xrayMaterial({ color: 0x3a6fd0, deep: 0x10265e, rim: 0x8fc3ff, alpha: [0.02, 0.2, 2.0], fade: [-4.2, -2.4], specular: 0.2 }),
-  );
-  for (const geometry of buildSpineGeometries()) {
-    const vertebra = new THREE.Mesh(track(geometry), bone);
-    vertebra.renderOrder = 1;
-    group.add(vertebra);
-  }
 
   // ── Laringe, en su lugar dentro del cuello.
   const anchor = new THREE.Group();
