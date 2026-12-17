@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { buildBodyGeometry, buildSpineGeometries } from "./build-body";
 
 /**
  * Laringe 3D construida por código, con el look de lámina de rayos X:
@@ -9,7 +10,11 @@ import * as THREE from "three";
  * cuernos), epiglotis, cricoides en anillo de sello, aritenoides, pliegues
  * vocales y anillos traqueales en "C" que se desvanecen hacia abajo.
  *
- * Si se carga un modelo .glb desde /admin, este procedimiento no se usa.
+ * La laringe va dentro de una silueta translúcida de cabeza, cuello y hombros
+ * (ver build-body.ts) para que se entienda qué es y dónde está.
+ *
+ * Si se carga un modelo .glb desde /admin, reemplaza sólo a la laringe: el
+ * cuerpo se mantiene.
  */
 
 export const PALETTE = {
@@ -27,7 +32,16 @@ const PINK = {
   pearl: 0xffd9f3,
 };
 
-type Built = { group: THREE.Group; dispose: () => void };
+type Built = {
+  /** Toda la escena: cuerpo translúcido + laringe. */
+  group: THREE.Group;
+  /** Lugar de la laringe dentro del cuello; un .glb propio se coloca acá. */
+  anchor: THREE.Group;
+  /** La laringe procedimental (hija de `anchor`). */
+  larynx: THREE.Group;
+  disposeLarynx: () => void;
+  dispose: () => void;
+};
 type SurfaceFn = (u: number, v: number, target: THREE.Vector3) => THREE.Vector3;
 
 const smooth = (edge0: number, edge1: number, x: number) => THREE.MathUtils.smoothstep(x, edge0, edge1);
@@ -52,6 +66,8 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uRim;
   uniform float uOpacity;
   uniform vec2 uFade;
+  uniform vec3 uAlpha; // base, fresnel, potencia del fresnel
+  uniform float uSpec;
   varying vec3 vNormal;
   varying vec3 vView;
   varying float vY;
@@ -60,7 +76,7 @@ const fragmentShader = /* glsl */ `
     if (!gl_FrontFacing) n = -n;
     vec3 v = normalize(vView);
     float facing = clamp(dot(n, v), 0.0, 1.0);
-    float fres = pow(1.0 - facing, 2.4);
+    float fres = pow(1.0 - facing, uAlpha.z);
 
     vec3 lightDir = normalize(vec3(0.45, 0.75, 0.55));
     float diffuse = max(dot(n, lightDir), 0.0);
@@ -69,9 +85,10 @@ const fragmentShader = /* glsl */ `
 
     vec3 color = mix(uDeep, uColor, 0.35 + 0.65 * diffuse);
     color += uRim * fres * 1.1;
+    spec *= uSpec;
     color += vec3(1.0, 0.92, 0.98) * spec * 0.9;
 
-    float alpha = uOpacity * (0.2 + 0.78 * fres + 0.12 * diffuse + spec * 0.5);
+    float alpha = uOpacity * (uAlpha.x + uAlpha.y * fres + 0.6 * uAlpha.x * diffuse + spec * 0.5);
     alpha *= smoothstep(uFade.x, uFade.y, vY);
     gl_FragColor = vec4(color, clamp(alpha, 0.0, 1.0));
   }
@@ -83,6 +100,8 @@ function xrayMaterial({
   rim = PINK.rim,
   opacity = 1,
   fade = [-100, -99] as [number, number],
+  alpha = [0.2, 0.78, 2.4] as [number, number, number],
+  specular = 1,
 } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -91,6 +110,8 @@ function xrayMaterial({
       uRim: { value: new THREE.Color(rim) },
       uOpacity: { value: opacity },
       uFade: { value: new THREE.Vector2(fade[0], fade[1]) },
+      uAlpha: { value: new THREE.Vector3(...alpha) },
+      uSpec: { value: specular },
     },
     vertexShader,
     fragmentShader,
@@ -232,7 +253,7 @@ function glowTexture() {
   return texture;
 }
 
-export function buildLarynx(): Built {
+function buildProceduralLarynx() {
   const group = new THREE.Group();
   const disposables: { dispose: () => void }[] = [];
   const track = <T extends { dispose: () => void }>(item: T): T => {
@@ -414,13 +435,58 @@ export function buildLarynx(): Built {
     add(geometry, pearl, 1);
   }
 
-  // Centra el conjunto (de -2.25 a 1.15) en el encuadre, de tres cuartos.
-  group.scale.setScalar(0.88);
-  group.position.y = 0.42;
-  group.rotation.y = -0.4;
+  return {
+    group,
+    dispose: () => {
+      for (const item of disposables) item.dispose();
+    },
+  };
+}
+
+export function buildLarynx(): Built {
+  const group = new THREE.Group();
+  const disposables: { dispose: () => void }[] = [];
+  const track = <T extends { dispose: () => void }>(item: T): T => {
+    disposables.push(item);
+    return item;
+  };
+
+  // ── Cuerpo: cabeza, cuello y hombros en azul translúcido, como en rayos X.
+  const skin = track(
+    xrayMaterial({
+      color: 0x2456b8,
+      deep: 0x0a1c4f,
+      rim: 0xa9d4ff,
+      alpha: [0.03, 0.85, 3.0],
+      fade: [-7.4, -4.6],
+      specular: 0.25,
+    }),
+  );
+  const body = new THREE.Mesh(track(buildBodyGeometry()), skin);
+  body.renderOrder = 10; // al final: un velo sobre la laringe, como la piel
+  group.add(body);
+
+  const bone = track(
+    xrayMaterial({ color: 0x3a6fd0, deep: 0x10265e, rim: 0x8fc3ff, alpha: [0.03, 0.3, 2.0], fade: [-3.6, -1.8], specular: 0.2 }),
+  );
+  for (const geometry of buildSpineGeometries()) {
+    const vertebra = new THREE.Mesh(track(geometry), bone);
+    vertebra.renderOrder = 1;
+    group.add(vertebra);
+  }
+
+  // ── Laringe, en su lugar dentro del cuello.
+  const anchor = new THREE.Group();
+  group.add(anchor);
+  const larynx = buildProceduralLarynx();
+  anchor.add(larynx.group);
 
   return {
     group,
+    anchor,
+    larynx: larynx.group,
+    disposeLarynx: larynx.dispose,
+    // Sólo el cuerpo: la laringe se libera con `disposeLarynx` (puede haber sido reemplazada).
     dispose: () => {
       for (const item of disposables) item.dispose();
     },

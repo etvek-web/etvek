@@ -59,9 +59,13 @@ export default function LarynxCanvas({ modelUrl }: { modelUrl?: string | null })
     const pivot = new THREE.Group();
     scene.add(pivot);
 
+    // Cabeza, cuello y hombros translúcidos con la laringe adentro. La escena mide
+    // ~17 unidades de alto (del pecho a la coronilla); se encuadra en ~3,6.
     const built = buildLarynx();
-    let disposeModel = built.dispose;
+    built.group.scale.setScalar(0.235);
+    built.group.position.y = -0.5;
     pivot.add(built.group);
+    let disposeModel = built.disposeLarynx;
     setReady(true);
 
     // Si hay un modelo propio cargado desde /admin, reemplaza al procedimental.
@@ -85,18 +89,18 @@ export default function LarynxCanvas({ modelUrl }: { modelUrl?: string | null })
           const gltf = await loader.loadAsync(modelUrl);
           if (cancelled) return;
 
-          // Escala el modelo para que ocupe el mismo volumen que la pieza propia.
+          // Escala el modelo al tamaño de la laringe propia (del hioides al
+          // cricoides, ~2,2 unidades) y lo centra a la altura del tiroides.
           const box = new THREE.Box3().setFromObject(gltf.scene);
           const size = new THREE.Vector3();
           const center = new THREE.Vector3();
           box.getSize(size);
           box.getCenter(center);
-          // 3.4 deja margen: el alto visible a esta distancia es ~3.7 unidades.
-          const scale = 3.4 / Math.max(size.x, size.y, size.z || 1);
+          const scale = 2.2 / Math.max(size.x, size.y, size.z || 1);
           gltf.scene.scale.setScalar(scale);
           gltf.scene.position.sub(center.multiplyScalar(scale));
 
-          pivot.remove(built.group);
+          built.anchor.remove(built.larynx);
           disposeModel();
           disposeModel = () => {
             gltf.scene.traverse((child) => {
@@ -107,7 +111,7 @@ export default function LarynxCanvas({ modelUrl }: { modelUrl?: string | null })
               else if (material) (material as THREE.Material).dispose();
             });
           };
-          pivot.add(gltf.scene);
+          built.anchor.add(gltf.scene);
         } catch (error) {
           // El modelo propio falló: se queda la pieza procedimental, pero el motivo
           // tiene que quedar visible o el problema parece "no pasa nada".
@@ -126,6 +130,11 @@ export default function LarynxCanvas({ modelUrl }: { modelUrl?: string | null })
     let lastX = 0;
     let velocity = 0;
     let manualY = 0;
+    let swayY = 0;
+    // Vista de tres cuartos desde abajo, como en una lámina de anatomía del cuello.
+    const VIEW_ANGLE = -0.62;
+    const VIEW_TILT = -0.1;
+    pivot.rotation.set(VIEW_TILT, VIEW_ANGLE, 0);
 
     const onPointerDown = (event: PointerEvent) => {
       dragging = true;
@@ -182,13 +191,14 @@ export default function LarynxCanvas({ modelUrl }: { modelUrl?: string | null })
         if (!dragging) {
           manualY += velocity;
           velocity *= 0.94;
-          manualY += delta * 0.26; // giro lento y continuo
+          manualY *= 0.995; // vuelve despacio a la vista de tres cuartos
         }
-        // Cabeceo muy leve, para que no parezca un GIF en bucle.
-        pivot.rotation.x = Math.sin(elapsed * 0.35) * 0.07;
+        // Vaivén entre tres cuartos y perfil: la cabeza nunca queda de espaldas.
+        swayY = Math.sin(elapsed * 0.32) * 0.42;
+        pivot.rotation.x = VIEW_TILT + Math.sin(elapsed * 0.35) * 0.03;
       }
 
-      pivot.rotation.y = manualY;
+      pivot.rotation.y = VIEW_ANGLE + swayY + manualY;
       renderer.render(scene, camera);
       frame = requestAnimationFrame(renderFrame);
     };
@@ -238,6 +248,7 @@ export default function LarynxCanvas({ modelUrl }: { modelUrl?: string | null })
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
       renderer.domElement.removeEventListener("pointercancel", onPointerUp);
       disposeModel();
+      built.dispose();
       draco?.dispose();
       renderer.dispose();
       renderer.domElement.remove();
