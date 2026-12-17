@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { buildBodyGeometry, buildSpineGeometries } from "./build-body";
+import { buildSpineGeometries } from "./build-body";
 
 /**
  * Laringe 3D construida por código, con el look de lámina de rayos X:
@@ -40,6 +40,8 @@ type Built = {
   /** La laringe procedimental (hija de `anchor`). */
   larynx: THREE.Group;
   disposeLarynx: () => void;
+  /** Coloca la silueta del cuerpo (llega aparte, desde public/models/cuerpo.glb). */
+  setBody: (geometry: THREE.BufferGeometry) => void;
   dispose: () => void;
 };
 type SurfaceFn = (u: number, v: number, target: THREE.Vector3) => THREE.Vector3;
@@ -102,6 +104,7 @@ function xrayMaterial({
   fade = [-100, -99] as [number, number],
   alpha = [0.2, 0.78, 2.4] as [number, number, number],
   specular = 1,
+  side = THREE.DoubleSide as THREE.Side,
 } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -117,7 +120,7 @@ function xrayMaterial({
     fragmentShader,
     transparent: true,
     depthWrite: false,
-    side: THREE.DoubleSide,
+    side,
   });
 }
 
@@ -454,17 +457,19 @@ export function buildLarynx(): Built {
   // ── Cuerpo: cabeza, cuello y hombros en azul translúcido, como en rayos X.
   const skin = track(
     xrayMaterial({
-      color: 0x2456b8,
-      deep: 0x0a1c4f,
+      color: 0x2c63cc,
+      deep: 0x0b1e55,
       rim: 0xa9d4ff,
-      alpha: [0.03, 0.85, 3.0],
+      alpha: [0.16, 0.8, 2.6],
       fade: [-7.4, -4.6],
-      specular: 0.25,
+      specular: 0.55,
+      side: THREE.FrontSide,
     }),
   );
-  const body = new THREE.Mesh(track(buildBodyGeometry()), skin);
-  body.renderOrder = 10; // al final: un velo sobre la laringe, como la piel
-  group.add(body);
+
+  const depthOnly = track(
+    new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true, side: THREE.FrontSide }),
+  );
 
   const bone = track(
     xrayMaterial({ color: 0x3a6fd0, deep: 0x10265e, rim: 0x8fc3ff, alpha: [0.03, 0.3, 2.0], fade: [-3.6, -1.8], specular: 0.2 }),
@@ -486,6 +491,17 @@ export function buildLarynx(): Built {
     anchor,
     larynx: larynx.group,
     disposeLarynx: larynx.dispose,
+    setBody: (geometry) => {
+      track(geometry);
+      // Primero sólo profundidad, después color: así se ve únicamente la capa
+      // de piel más cercana (como en la referencia) y no los pliegues de atrás
+      // cruzándose. Va después de la laringe, que queda visible bajo el velo.
+      const depth = new THREE.Mesh(geometry, depthOnly);
+      depth.renderOrder = 9;
+      const body = new THREE.Mesh(geometry, skin);
+      body.renderOrder = 10;
+      group.add(depth, body);
+    },
     // Sólo el cuerpo: la laringe se libera con `disposeLarynx` (puede haber sido reemplazada).
     dispose: () => {
       for (const item of disposables) item.dispose();

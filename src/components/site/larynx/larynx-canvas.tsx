@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { BODY_MODEL_URL, bodyGeometryFromGltf } from "./build-body";
 import { buildLarynx, PALETTE } from "./build-larynx";
 
 /**
@@ -68,25 +69,44 @@ export default function LarynxCanvas({ modelUrl }: { modelUrl?: string | null })
     let disposeModel = built.disposeLarynx;
     setReady(true);
 
-    // Si hay un modelo propio cargado desde /admin, reemplaza al procedimental.
     let cancelled = false;
     let draco: import("three/examples/jsm/loaders/DRACOLoader.js").DRACOLoader | null = null;
+
+    // El cargador de glTF se trae una sola vez y se comparte entre el cuerpo y
+    // el modelo propio. Los modelos optimizados llegan comprimidos con meshopt o
+    // con Draco, según la herramienta: se soportan los dos. El decodificador de
+    // Draco se sirve desde /draco, no desde un CDN, y sólo se baja si hace falta.
+    let loaderPromise: Promise<import("three/examples/jsm/loaders/GLTFLoader.js").GLTFLoader> | null = null;
+    const getLoader = () => {
+      loaderPromise ??= Promise.all([
+        import("three/examples/jsm/loaders/GLTFLoader.js"),
+        import("three/examples/jsm/loaders/DRACOLoader.js"),
+        import("three/examples/jsm/libs/meshopt_decoder.module.js"),
+      ]).then(([{ GLTFLoader }, { DRACOLoader }, { MeshoptDecoder }]) => {
+        draco = new DRACOLoader().setDecoderPath("/draco/");
+        return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setDRACOLoader(draco);
+      });
+      return loaderPromise;
+    };
+
+    // Cabeza, cuello y hombros: un modelo liviano (~400 KB) que llega aparte.
+    // Mientras tanto la laringe ya se ve sola.
+    void (async () => {
+      try {
+        const gltf = await (await getLoader()).loadAsync(BODY_MODEL_URL);
+        if (cancelled) return;
+        built.setBody(bodyGeometryFromGltf(gltf.scene));
+        gltf.scene.traverse((child) => (child as THREE.Mesh).geometry?.dispose());
+      } catch (error) {
+        console.error("[ETVEK] No se pudo cargar la silueta del cuerpo; se muestra sólo la laringe.", error);
+      }
+    })();
+
+    // Si hay un modelo propio cargado desde /admin, reemplaza a la laringe procedimental.
     if (modelUrl) {
       void (async () => {
         try {
-          const [{ GLTFLoader }, { DRACOLoader }, { MeshoptDecoder }] = await Promise.all([
-            import("three/examples/jsm/loaders/GLTFLoader.js"),
-            import("three/examples/jsm/loaders/DRACOLoader.js"),
-            import("three/examples/jsm/libs/meshopt_decoder.module.js"),
-          ]);
-
-          // Los modelos optimizados llegan comprimidos con meshopt o con Draco,
-          // según la herramienta que se haya usado: se soportan los dos.
-          // El decodificador de Draco se sirve desde /draco, no desde un CDN externo,
-          // y sólo se descarga si el modelo realmente lo necesita.
-          draco = new DRACOLoader().setDecoderPath("/draco/");
-          const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setDRACOLoader(draco);
-          const gltf = await loader.loadAsync(modelUrl);
+          const gltf = await (await getLoader()).loadAsync(modelUrl);
           if (cancelled) return;
 
           // Escala el modelo al tamaño de la laringe propia (del hioides al
@@ -132,8 +152,8 @@ export default function LarynxCanvas({ modelUrl }: { modelUrl?: string | null })
     let manualY = 0;
     let swayY = 0;
     // Vista de tres cuartos desde abajo, como en una lámina de anatomía del cuello.
-    const VIEW_ANGLE = -0.62;
-    const VIEW_TILT = -0.1;
+    const VIEW_ANGLE = -0.45;
+    const VIEW_TILT = -0.14;
     pivot.rotation.set(VIEW_TILT, VIEW_ANGLE, 0);
 
     const onPointerDown = (event: PointerEvent) => {
