@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { BODY_MODEL_URL, bodyGeometryFromGltf } from "./build-body";
-import { buildLarynx, PALETTE, showThroughSkin } from "./build-larynx";
+import { buildLarynx, PALETTE } from "./build-larynx";
 
 /**
  * Visor 3D de la laringe.
@@ -13,7 +13,7 @@ import { buildLarynx, PALETTE, showThroughSkin } from "./build-larynx";
  * cuando el canvas sale de pantalla o la pestaña pasa a segundo plano; y con
  * `prefers-reduced-motion` la pieza se muestra quieta en lugar de girar.
  */
-export default function LarynxCanvas({ modelUrl }: { modelUrl?: string | null }) {
+export default function LarynxCanvas() {
   const hostRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
 
@@ -66,14 +66,12 @@ export default function LarynxCanvas({ modelUrl }: { modelUrl?: string | null })
     built.group.scale.setScalar(0.212);
     built.group.position.y = -0.62;
     pivot.add(built.group);
-    let disposeModel = built.disposeLarynx;
     setReady(true);
 
     let cancelled = false;
     let draco: import("three/examples/jsm/loaders/DRACOLoader.js").DRACOLoader | null = null;
 
-    // El cargador de glTF se trae una sola vez y se comparte entre el cuerpo y
-    // el modelo propio. Los modelos optimizados llegan comprimidos con meshopt o
+    // El cargador de glTF se trae sólo para la silueta del cuerpo. Los modelos optimizados llegan comprimidos con meshopt o
     // con Draco, según la herramienta: se soportan los dos. El decodificador de
     // Draco se sirve desde /draco, no desde un CDN, y sólo se baja si hace falta.
     let loaderPromise: Promise<import("three/examples/jsm/loaders/GLTFLoader.js").GLTFLoader> | null = null;
@@ -101,48 +99,6 @@ export default function LarynxCanvas({ modelUrl }: { modelUrl?: string | null })
         console.error("[ETVEK] No se pudo cargar la silueta del cuerpo; se muestra sólo la laringe.", error);
       }
     })();
-
-    // Si hay un modelo propio cargado desde /admin, reemplaza a la laringe procedimental.
-    if (modelUrl) {
-      void (async () => {
-        try {
-          const gltf = await (await getLoader()).loadAsync(modelUrl);
-          if (cancelled) return;
-
-          // Escala el modelo al tamaño de la laringe propia (del hioides al
-          // cricoides, ~2,2 unidades) y lo centra a la altura del tiroides.
-          const box = new THREE.Box3().setFromObject(gltf.scene);
-          const size = new THREE.Vector3();
-          const center = new THREE.Vector3();
-          box.getSize(size);
-          box.getCenter(center);
-          const scale = 2.2 / Math.max(size.x, size.y, size.z || 1);
-          gltf.scene.scale.setScalar(scale);
-          gltf.scene.position.sub(center.multiplyScalar(scale));
-
-          built.anchor.remove(built.larynx);
-          disposeModel();
-          disposeModel = () => {
-            gltf.scene.traverse((child) => {
-              const mesh = child as THREE.Mesh;
-              if (mesh.geometry) mesh.geometry.dispose();
-              const material = mesh.material;
-              if (Array.isArray(material)) material.forEach((m) => m.dispose());
-              else if (material) (material as THREE.Material).dispose();
-            });
-          };
-          showThroughSkin(gltf.scene);
-          built.anchor.add(gltf.scene);
-        } catch (error) {
-          // El modelo propio falló: se queda la pieza procedimental, pero el motivo
-          // tiene que quedar visible o el problema parece "no pasa nada".
-          console.error(
-            "[ETVEK] No se pudo cargar el modelo 3D del hero; se usa la pieza por defecto.",
-            error,
-          );
-        }
-      })();
-    }
 
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -268,13 +224,13 @@ export default function LarynxCanvas({ modelUrl }: { modelUrl?: string | null })
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
       renderer.domElement.removeEventListener("pointercancel", onPointerUp);
-      disposeModel();
+      built.disposeLarynx();
       built.dispose();
       draco?.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [modelUrl]);
+  }, []);
 
   return (
     <div
