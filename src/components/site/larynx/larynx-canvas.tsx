@@ -60,11 +60,11 @@ export default function LarynxCanvas({ modelUrl }: { modelUrl?: string | null })
     const pivot = new THREE.Group();
     scene.add(pivot);
 
-    // Cabeza, cuello y hombros translúcidos con la laringe adentro. La escena mide
-    // ~17 unidades de alto (del pecho a la coronilla); se encuadra en ~3,6.
+    // Cabeza, cuello y hombros translúcidos con la laringe adentro. Se encuadra
+    // del pecho (y ≈ -5) a la coronilla (y ≈ 11,6) en las ~3,7 unidades visibles.
     const built = buildLarynx();
-    built.group.scale.setScalar(0.235);
-    built.group.position.y = -0.5;
+    built.group.scale.setScalar(0.212);
+    built.group.position.y = -0.62;
     pivot.add(built.group);
     let disposeModel = built.disposeLarynx;
     setReady(true);

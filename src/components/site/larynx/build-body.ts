@@ -45,8 +45,9 @@ export function bodyGeometryFromGltf(root: THREE.Object3D) {
 /** Vértebras cervicales, apenas insinuadas detrás de la tráquea. */
 export function buildSpineGeometries() {
   const geometries: THREE.BufferGeometry[] = [];
-  for (let k = 0; k < 8; k += 1) {
-    const y = 2.4 - k * 0.78;
+  // De la base del cráneo hasta la primera dorsal.
+  for (let k = 0; k < 9; k += 1) {
+    const y = 3.3 - k * 0.78;
     const z = -1.75 - k * 0.02;
     const body = new THREE.CylinderGeometry(0.5, 0.5, 0.42, 24);
     body.scale(1.15, 1, 1);

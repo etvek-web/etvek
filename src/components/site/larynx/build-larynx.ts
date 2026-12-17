@@ -457,11 +457,11 @@ export function buildLarynx(): Built {
   // ── Cuerpo: cabeza, cuello y hombros en azul translúcido, como en rayos X.
   const skin = track(
     xrayMaterial({
-      color: 0x2c63cc,
-      deep: 0x0b1e55,
+      color: 0x3470d8,
+      deep: 0x0d2260,
       rim: 0xa9d4ff,
-      alpha: [0.16, 0.8, 2.6],
-      fade: [-7.4, -4.6],
+      alpha: [0.2, 0.8, 2.6],
+      fade: [-7.8, -4.4],
       specular: 0.55,
       side: THREE.FrontSide,
     }),
@@ -472,7 +472,7 @@ export function buildLarynx(): Built {
   );
 
   const bone = track(
-    xrayMaterial({ color: 0x3a6fd0, deep: 0x10265e, rim: 0x8fc3ff, alpha: [0.03, 0.3, 2.0], fade: [-3.6, -1.8], specular: 0.2 }),
+    xrayMaterial({ color: 0x3a6fd0, deep: 0x10265e, rim: 0x8fc3ff, alpha: [0.03, 0.3, 2.0], fade: [-4.2, -2.4], specular: 0.2 }),
   );
   for (const geometry of buildSpineGeometries()) {
     const vertebra = new THREE.Mesh(track(geometry), bone);
