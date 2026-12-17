@@ -41,8 +41,8 @@ function useShouldRender() {
   return should;
 }
 
-export function LarynxViewer({ modelUrl }: { modelUrl?: string | null }) {
+export function LarynxViewer() {
   const should = useShouldRender();
   if (!should) return null;
-  return <LarynxCanvas modelUrl={modelUrl} />;
+  return <LarynxCanvas />;
 }

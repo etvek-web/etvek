@@ -39,7 +39,7 @@ export type RenderContext = {
   timeline: Parameters<typeof Timeline>[0]["events"];
   paymentMethods: PaymentMethodData[];
   scheduler: { url: string | null; provider: string; enabled: boolean };
-  heroModel: { enabled: boolean; url: string | null; credit: string | null; creditUrl: string | null };
+  heroModel: { enabled: boolean };
   whatsappHref: string | null;
 };
 

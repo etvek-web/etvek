@@ -11,9 +11,6 @@ import * as THREE from "three";
  *
  * La laringe va dentro de una silueta translúcida de cabeza, cuello y hombros
  * (ver build-body.ts) para que se entienda qué es y dónde está.
- *
- * Si se carga un modelo .glb desde /admin, reemplaza sólo a la laringe: el
- * cuerpo se mantiene.
  */
 
 export const PALETTE = {
@@ -34,7 +31,7 @@ const PINK = {
 type Built = {
   /** Toda la escena: cuerpo translúcido + laringe. */
   group: THREE.Group;
-  /** Lugar de la laringe dentro del cuello; un .glb propio se coloca acá. */
+  /** Lugar de la laringe dentro del cuello (escala y posición). */
   anchor: THREE.Group;
   /** La laringe procedimental (hija de `anchor`). */
   larynx: THREE.Group;
@@ -450,7 +447,7 @@ export const LARYNX_SCALE = 1.45;
 /**
  * La laringe se dibuja después de la piel y sin prueba de profundidad: así el
  * rosa queda vivo por encima del velo azul, como en una imagen de rayos X,
- * en lugar de apagarse detrás del cuello. Sirve también para un .glb propio.
+ * en lugar de apagarse detrás del cuello.
  */
 export function showThroughSkin(root: THREE.Object3D) {
   root.traverse((child) => {
@@ -481,7 +478,7 @@ export function buildLarynx(): Built {
       deep: 0x0d2260,
       rim: 0xa9d4ff,
       alpha: [0.2, 0.8, 2.6],
-      fade: [-7.0, -3.6],
+      fade: [-5.2, -2.0], // el pecho se desvanece antes del borde del visor
       specular: 0.55,
       side: THREE.FrontSide,
     }),

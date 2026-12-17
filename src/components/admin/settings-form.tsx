@@ -6,7 +6,6 @@ import { saveSettings, type FormState } from "@/app/actions/site";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, FieldError, Input, Select, Textarea } from "@/components/ui/field";
 import { MediaPicker } from "@/components/admin/media-picker";
-import { ModelUploader } from "@/components/admin/model-uploader";
 
 const INITIAL: FormState = { status: "idle" };
 
@@ -163,24 +162,10 @@ export function SettingsForm({ values, group }: { values: SettingsValues; group:
               />
               <p className="mt-1.5 text-xs leading-relaxed text-paper/45">
                 Sólo se muestra en pantallas grandes. En celular el hero queda igual que siempre, para no
-                afectar la carga.
+                afectar la carga. Al guardar esta sección se borra cualquier modelo subido antes: el sitio
+                usa siempre su laringe propia.
               </p>
             </div>
-            <div className="md:col-span-2">
-              <ModelUploader name="heroModelUrl" defaultValue={values.heroModelUrl} />
-            </div>
-            <Field
-              label="Crédito del modelo"
-              error={errors.heroModelCredit}
-              hint="Obligatorio con licencias Creative Commons. Ej.: “Larynx” de Vikrama Raghuraman (CC BY)."
-            >
-              {(id) => <Input id={id} name="heroModelCredit" defaultValue={values.heroModelCredit ?? ""} />}
-            </Field>
-            <Field label="Enlace del crédito" error={errors.heroModelCreditUrl}>
-              {(id) => (
-                <Input id={id} name="heroModelCreditUrl" defaultValue={values.heroModelCreditUrl ?? ""} placeholder="https://sketchfab.com/…" />
-              )}
-            </Field>
             {(
               [
                 ["colorBackground", "Fondo (Negro Azabache)"],

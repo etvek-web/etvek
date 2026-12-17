@@ -24,8 +24,8 @@ export function Hero({
   ctaLabel2?: string | null;
   ctaHref2?: string | null;
   compact?: boolean;
-  /** Pieza 3D opcional junto al titular. Sólo en el hero principal. */
-  model?: { enabled: boolean; url: string | null; credit: string | null; creditUrl: string | null };
+  /** Pieza 3D opcional junto al titular (la laringe propia del sitio). Sólo en el hero principal. */
+  model?: { enabled: boolean };
 }) {
   const showModel = Boolean(model?.enabled) && !compact;
 
@@ -91,26 +91,8 @@ export function Hero({
               {/* El visor se monta sólo en pantallas grandes y con WebGL disponible;
                   mientras no esté listo, el espacio queda vacío sin mover el texto. */}
               <div className="relative aspect-square w-full">
-                <LarynxViewer modelUrl={model?.url} />
+                <LarynxViewer />
               </div>
-
-              {/* Crédito del modelo: sólo aparece si está cargado en el panel. */}
-              {model?.credit && (
-                <p className="mt-3 text-center text-[0.65rem] tracking-wide text-paper/25">
-                  {model.creditUrl ? (
-                    <a
-                      href={model.creditUrl}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow"
-                      className="hover:text-paper/50"
-                    >
-                      {model.credit}
-                    </a>
-                  ) : (
-                    model.credit
-                  )}
-                </p>
-              )}
             </div>
           )}
         </div>
